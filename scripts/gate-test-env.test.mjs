@@ -14,6 +14,8 @@ test('gate test environment removes ambient gate configuration', () => {
   const result = gateTestEnv({}, {
     KEEP: 'yes',
     AFK_REVIEW_TIMEOUT_MS: '1',
+    AFK_HTTP_IDLE_MS: '7',
+    AFK_HTTP_STREAM: 'off',
     CLAUDE_AGY_BIN: '/ambient/agy',
     CLAUDE_REVIEW_BACKEND: 'agy',
     CLAUDE_REVIEW_TIMEOUT_MS: '2',

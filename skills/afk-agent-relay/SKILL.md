@@ -105,6 +105,10 @@ Known providers: `deepseek`, `mimo`, `kimi`, `openai` (OpenAI-compatible API,
 need their `DEV_*_API_KEY`) and `codex` (CLI, `codex login`). Pin a model per
 role with `AGENT_RELAY_SCOPE_MODEL` / `AGENT_RELAY_BRIEF_MODEL`. DeepSeek
 defaults to `deepseek-flash`; set `DEV_DEEPSEEK_MODEL=deepseek-v4-pro` for V4 Pro.
+The HTTP providers request a streamed response, as the review gates do:
+`AFK_HTTP_STREAM=off` sends the older single-response request for a provider
+that cannot stream, and `AFK_HTTP_IDLE_MS` (default `300000`) bounds the
+silence before the response starts and between its chunks.
 
 ## Setup (per machine, once)
 

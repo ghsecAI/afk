@@ -41,6 +41,23 @@ test('brief missing key => SKIPPED (graceful) by default', async () => {
   assert.match(r.out, /SKIPPED:/);
 });
 
+test('relay usage is null when the provider reported none, never measured zeros', async () => {
+  const run = (envelope) => runBrief({
+    argv: ['--manual', '--task', 't'],
+    env: { DEV_DEEPSEEK_API_KEY: 'k' },
+    gather: fakeGather,
+    fetchImpl: async () => ({ ok: true, async json() { return envelope; } }),
+  });
+  const unreported = await run({ choices: [{ message: { content: GOOD_BRIEF } }] });
+  assert.equal(unreported.code, 0, unreported.out);
+  assert.equal(unreported.usage, null);
+  const reported = await run({
+    choices: [{ message: { content: GOOD_BRIEF } }],
+    usage: { prompt_tokens: 7, completion_tokens: 2 },
+  });
+  assert.deepEqual(reported.usage, { input: 7, output: 2, cacheRead: 0 });
+});
+
 test('brief missing key => ERROR under AGENT_RELAY_STRICT', async () => {
   const r = await runBrief({
     argv: ['--manual', '--task', 't'],

@@ -240,6 +240,20 @@ with `CODEX_REVIEW_TIMEOUT_MS`, `CLAUDE_REVIEW_TIMEOUT_MS`,
 positive integer milliseconds; an unusable value retains a bounded limit and
 emits a warning.
 
+The REST reviewers (DeepSeek, MiMo, and GLM on the default `openai` protocol)
+and the agent relay request a streamed response, so the provider's headers
+arrive at once and a reasoning model can think for as long as the review timeout
+allows. Such a call has a second deadline: `AFK_HTTP_IDLE_MS` (default
+`300000`) bounds the silence before the response starts and between its
+chunks, and the timeout error names the deadline that fired. It follows the
+same value rule as the review timeouts. The runtime's own limit of 300 seconds
+without response bytes still applies: with the default the two coincide, and a
+larger value does not extend that limit. Set `AFK_HTTP_STREAM=off` for a
+provider that cannot stream; the older single-response request is then sent,
+as it always is for GLM on the `anthropic` protocol. A provider that rejects
+`stream_options` with HTTP 400 is retried once without it, announced on
+stderr, and reports no usage.
+
 CLI timeouts use a hard kill so a process that ignores graceful termination
 cannot wedge the gate. On Windows, npm command shims run through a shell; the
 gate returns on time, but a surviving shim grandchild may require manual cleanup.

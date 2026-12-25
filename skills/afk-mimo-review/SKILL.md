@@ -100,3 +100,7 @@ Config knobs:
   exclusions remain)
 - `MIMO_REVIEW_TIMEOUT_MS` (default `900000`; shared fallback
   `AFK_REVIEW_TIMEOUT_MS`)
+- `AFK_HTTP_IDLE_MS` (default `300000`; shared by every HTTP gate, bounds the
+  silence before the response starts and between its chunks)
+- `AFK_HTTP_STREAM` (`off` sends the older single-response request, for a
+  provider that cannot stream)

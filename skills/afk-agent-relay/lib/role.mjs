@@ -150,5 +150,6 @@ export async function runRole(cfg, io) {
       ),
     };
   }
+  // `usage` is null when the provider reported none: it stays null here, never read as zero.
   return { code: 0, out: block, usage: result.usage };
 }

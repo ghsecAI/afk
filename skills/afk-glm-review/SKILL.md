@@ -81,7 +81,8 @@ lifecycle gate.
 
 The default `openai` protocol uses the Coding Plan endpoint
 `https://api.z.ai/api/coding/paas/v4` and explicitly requests enabled reasoning
-at `max` effort. Set `GLM_REVIEW_PROTOCOL=anthropic` to use the Anthropic
+at `max` effort. Its response is streamed, so `AFK_HTTP_IDLE_MS` and
+`AFK_HTTP_STREAM` below apply to it. Set `GLM_REVIEW_PROTOCOL=anthropic` to use the Anthropic
 Messages endpoint at `https://api.z.ai/api/anthropic`. The protocol is never
 inferred from `GLM_REVIEW_BASE_URL`; an override must match the selected
 protocol, and a wrong pairing surfaces as the 404 model-unavailable skip naming
@@ -119,3 +120,7 @@ Config knobs:
 - `GLM_REVIEW_EXCLUDE_GLOBS` (extra snapshot exclusions, comma/newline list)
 - `GLM_REVIEW_TIMEOUT_MS` (default `900000`; shared fallback
   `AFK_REVIEW_TIMEOUT_MS`)
+- `AFK_HTTP_IDLE_MS` (default `300000`; shared by every HTTP gate, bounds the
+  silence before the response starts and between its chunks)
+- `AFK_HTTP_STREAM` (`off` sends the older single-response request, for a
+  provider that cannot stream)

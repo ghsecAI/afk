@@ -398,6 +398,9 @@ test('the default GLM request is OpenAI-shaped with max reasoning', async () => 
     assert.equal(seen.body.max_tokens, 4096);
     assert.deepEqual(seen.body.thinking, { type: 'enabled' });
     assert.equal(seen.body.reasoning_effort, 'max');
+    // The response is streamed: the headers arrive at once instead of after the whole completion.
+    assert.equal(seen.body.stream, true);
+    assert.deepEqual(seen.body.stream_options, { include_usage: true });
     assert.equal(seen.body.messages.length, 2);
     assert.equal(seen.body.messages[0].role, 'system');
     assert.equal(seen.body.messages[1].role, 'user');
@@ -435,6 +438,8 @@ test('the Anthropic GLM opt-in retains its provider-native request shape', async
     assert.equal(seen.headers['anthropic-version'], '2023-06-01');
     assert.equal(seen.body.max_tokens, 4096);
     assert.equal(seen.body.temperature, 0.2);
+    // The Messages protocol keeps its single-response request.
+    assert.equal(Object.hasOwn(seen.body, 'stream'), false);
     assert.equal(typeof seen.body.system, 'string');
     assert.equal(seen.body.messages.length, 1);
     assert.equal(seen.body.messages[0].role, 'user');

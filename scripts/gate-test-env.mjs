@@ -43,6 +43,7 @@ const EXECUTABLE_EXTS = ['.com', '.exe', '.cmd', '.bat'];
 export const GATE_SPAWN_TIMEOUT_MS = 120000;
 
 const GATE_PREFIXES = [
+  'AFK_HTTP_',
   'AFK_REVIEW_',
   'CLAUDE_AGY_',
   'CLAUDE_GATE_',

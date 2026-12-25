@@ -394,6 +394,69 @@ test('a response body that stalls after headers is classified as a timeout', asy
   });
 });
 
+test('a server-sent event stream is reviewed end to end; AFK_HTTP_STREAM=off sends the old request', async () => {
+  const bodies = [];
+  await withServer(async (request, response) => {
+    let raw = '';
+    for await (const chunk of request) raw += chunk;
+    const body = JSON.parse(raw);
+    bodies.push(body);
+    if (body.stream !== true) {
+      response.writeHead(200, { 'Content-Type': 'application/json' });
+      return response.end(JSON.stringify({
+        model: CASES.deepseek.model,
+        choices: [{ finish_reason: 'stop', message: { content: 'APPROVE' } }],
+        usage: {},
+      }));
+    }
+    const piece = (delta, finish_reason = null) => `data: ${JSON.stringify({
+      model: CASES.deepseek.model, choices: [{ index: 0, delta, finish_reason }],
+    })}\n\n`;
+    response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    response.write(piece({ role: 'assistant', reasoning_content: 'private reasoning' }));
+    // The verdict word itself is split across deltas, with reasoning in between.
+    response.write(piece({ content: 'Finding: none.\nAPPRO' }));
+    response.write(piece({ reasoning_content: 'more private reasoning' }));
+    response.write(piece({ content: 'VE' }, 'stop'));
+    response.write(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 12, completion_tokens: 3 } })}\n\n`);
+    response.write('data: [DONE]\n\n');
+    response.end();
+  }, async (port) => {
+    const env = { DEEPSEEK_REVIEW_API_KEY: 'test-only', DEEPSEEK_REVIEW_BASE_URL: `http://127.0.0.1:${port}` };
+    const streamed = await runGateAsync('deepseek', { env });
+    assert.equal(streamed.status, 0, streamed.stderr);
+    assert.match(streamed.stdout, /APPROVE/);
+    assert.doesNotMatch(streamed.stdout, /private reasoning/);
+    assert.equal(bodies[0].stream, true);
+    assert.deepEqual(bodies[0].stream_options, { include_usage: true });
+
+    const whole = await runGateAsync('deepseek', { env: { ...env, AFK_HTTP_STREAM: 'off' } });
+    assert.equal(whole.status, 0, whole.stderr);
+    assert.match(whole.stdout, /APPROVE/);
+    assert.equal(Object.hasOwn(bodies[1], 'stream'), false);
+    assert.equal(Object.hasOwn(bodies[1], 'stream_options'), false);
+  });
+});
+
+test('a stalled event stream times out on the idle deadline, named in the error', async () => {
+  await withServer((request, response) => {
+    request.resume();
+    response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+    response.write('data: {"choices":[{"delta":{"content":"partial"}}]}\n\n');
+  }, async (port) => {
+    const result = await runGateAsync('deepseek', {
+      env: {
+        DEEPSEEK_REVIEW_API_KEY: 'test-only',
+        DEEPSEEK_REVIEW_BASE_URL: `http://127.0.0.1:${port}`,
+        AFK_HTTP_IDLE_MS: '40',
+      },
+    });
+    assert.notEqual(result.status, 0);
+    assert.match(result.stdout, /timed out: idle deadline of 40ms/);
+    assert.doesNotMatch(result.stdout, /bad_json|partial/);
+  });
+});
+
 test('started reviews reject malformed bodies, empty content, and unsafe finish reasons', async () => {
   const cases = [
     {
