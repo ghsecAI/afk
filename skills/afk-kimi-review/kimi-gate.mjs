@@ -62,7 +62,7 @@ import {
   ASCII_PUNCTUATION_CONSTRAINT, encodingCrash, resolveConsole, toAsciiPunctuation,
 } from '../../lib/gate/console-encoding.mjs';
 import {
-  isGateDisabled, isSpawnTimeout, positiveIntEnv, preflightTimeoutMs, reviewTimeoutMs,
+  isEnvSwitchOn, isGateDisabled, isSpawnTimeout, positiveIntEnv, preflightTimeoutMs, reviewTimeoutMs,
 } from '../../lib/gate/env.mjs';
 import { guardFor } from '../../lib/gate/implementer.mjs';
 import {
@@ -72,7 +72,8 @@ import { createReceiptProtocol } from '../../lib/gate/review-receipt.mjs';
 import { loadReviewContext } from '../../lib/gate/review-context.mjs';
 import { gateWorkDir } from '../../lib/gate/workdir.mjs';
 import {
-  resolveCliBin, spawnCli, spawnViaShell, UNSAFE_SHELL_ARG,
+  MAX_NATIVE_ARGV_CHARS, resolveCliBin, spawnCli, spawnViaShell, UNSAFE_SHELL_ARG,
+  nativeArgvBound as argvBound,
 } from '../../lib/gate/spawn.mjs';
 import { parseTarget, validateTarget } from '../../lib/gate/target.mjs';
 
@@ -198,8 +199,7 @@ const timeoutMs = reviewTimeoutMs('kimi');
 // KIMI_GATE_FORCE_SHIM exists because the shim branch is otherwise unreachable
 // off Windows, and the last two Windows-only paths in this file shipped broken
 // for exactly that reason. It forces the TRANSPORT, never the platform.
-const forceShim = ['1', 'true', 'yes', 'on'].includes(
-  (process.env.KIMI_GATE_FORCE_SHIM || '').trim().toLowerCase());
+const forceShim = isEnvSwitchOn('KIMI_GATE_FORCE_SHIM');
 
 // Composed HERE, after `timeoutMs` is bound and before the --print-prompt exit:
 // the probe is bounded by that timeout, and resolving at the template above
@@ -304,8 +304,7 @@ const dialect = unavailable
 const promptArgs = dialect.ok ? dialect.buildArgs(reviewPrompt) : null;
 const shimArgs = (path) => dialect.buildArgs(briefInstruction(path));
 // Doubling every UTF-16 operand covers Windows quoting expansion and fixed argv.
-const MAX_NATIVE_ARGV_CHARS = 30000;
-const nativeArgvBound = (args) => [kimi, ...args].reduce((sum, value) => sum + 2 * value.length + 3, 1);
+const nativeArgvBound = (args) => argvBound(kimi, args);
 const nativeBrief = !forceShim && Boolean(promptArgs && nativeArgvBound(promptArgs) > MAX_NATIVE_ARGV_CHARS);
 // The prompt is elided wherever argv is shown: it is in the transcript, and a
 // review brief on stderr is noise.

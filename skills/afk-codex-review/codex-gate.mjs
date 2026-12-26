@@ -41,7 +41,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import {
-  isGateDisabled, isSpawnTimeout, preflightTimeoutMs, reviewTimeoutMs,
+  isEnvSwitchOn, isGateDisabled, isSpawnTimeout, preflightTimeoutMs, reviewTimeoutMs,
 } from '../../lib/gate/env.mjs';
 import { classifyChildOutcome, describeChildOutcome } from '../../lib/gate/child-outcome.mjs';
 import { detectBase, resolveBase } from '../../lib/gate/git.mjs';
@@ -88,10 +88,7 @@ const LOCK_PATH = (process.env.CODEX_GATE_LOCK_PATH || '').trim()
 const LOCK_TTL_MS = 20 * 60 * 1000;
 const LOCK_POLL_MS = 3000;
 
-function lockDisabled() {
-  return ['1', 'true', 'yes', 'on'].includes(
-    (process.env.CODEX_GATE_NO_LOCK || '').trim().toLowerCase());
-}
+const lockDisabled = () => isEnvSwitchOn('CODEX_GATE_NO_LOCK');
 
 function lockMaxWaitMs() {
   const v = Number.parseInt(process.env.CODEX_GATE_LOCK_WAIT_MS || '', 10);
