@@ -145,6 +145,7 @@ in the pipeline is plain git.
 | `afk-deepseek-review` | Runs an optional DeepSeek Flash (default) or V4 Pro snapshot-backed role. |
 | `afk-mimo-review` | Runs an optional MiMo V2.5 Pro Token Plan snapshot-backed role. |
 | `afk-gemini-review` | Runs an optional Gemini 4 role (Neon by default; Carbon or Hydrogen on request) through the signed-in Antigravity CLI (`agy`). |
+| `afk-opencode-review` | Runs an optional read-only role through the operator's `opencode` CLI, with the model chosen outside the change's author families. |
 | `afk-agent-relay` | Offloads large reads or scoping work to an external model. |
 
 ## Pipeline
@@ -180,6 +181,10 @@ OS sandbox enforcement. Kimi drives git itself, so its read-only behaviour is
 requested in the prompt rather than constrained by the helper. Gemini runs
 through the Antigravity CLI in plan mode with its sandbox; that restricts the
 agent, but its read-only behaviour is likewise not enforced by construction.
+opencode runs through the operator's own CLI with a reviewer agent the helper
+injects, whose permissions deny edits, shell, subagents and web tools; that is
+configuration rather than construction too, so the helper discards a run that
+called a denied tool or fell back to the default agent.
 
 | Role | Default model | Runs via | Credential | Timeout |
 |------|---------------|----------|------------|---------|
@@ -190,6 +195,7 @@ agent, but its read-only behaviour is likewise not enforced by construction.
 | `deepseek` | `deepseek-flash` (or `deepseek-v4-pro`) | DeepSeek REST API | `DEEPSEEK_REVIEW_API_KEY`, else `DEV_DEEPSEEK_API_KEY` | 15 min |
 | `mimo` | `mimo-v2.5-pro` | Xiaomi MiMo REST API | `MIMO_REVIEW_API_KEY`, else `DEV_MIMO_API_KEY` | 15 min |
 | `gemini` | `gemini-4-neon-high` | Antigravity CLI (`agy`), plan mode + sandbox | the CLI's own sign-in | 15 min |
+| `opencode` | first `OPENCODE_REVIEW_LADDER` candidate outside the change's author families | opencode CLI (`opencode run`, injected read-only agent) | the CLI's own auth | 15 min |
 
 A REST reviewer model must be a pinned ID that contains a version digit,
 because a name without a version can move to another model without notice.
@@ -226,6 +232,19 @@ part of the model ID, so the gate sends one composed ID such as
 `gemini-4-carbon-high`; a tier the model does not have is reported as an
 unavailable model.
 
+The opencode reviewer has no default model. `OPENCODE_REVIEW_LADDER` is an
+ordered list of `provider/model` ids; the gate reads the change's `Assisted-by`
+trailers, counts each family's share of the lines changed, and takes the first
+candidate outside the families at or above `OPENCODE_REVIEW_AUTHOR_SHARE`
+(default 30). `OPENCODE_REVIEW_MODEL` overrides the pick, and `--print-args`
+shows it before a paid call. With no independent candidate, or with an author
+family no candidate names, the gate errors instead of reviewing with a model
+from one of those families. No event of an opencode run names the model that
+answered, so its receipt records the session id of the record that does.
+Sign-in and rate-limit failures are `SKIPPED`; a model the install does not
+offer is an `ERROR`, because opencode 1.18 reports it as an opaque server
+error no different from an upstream fault.
+
 Kimi gets longer because it drives git itself rather than receiving a
 pre-injected diff. CLI availability and authentication probes are capped at 30
 seconds. A timed-out review produces no verdict and follows the existing
@@ -235,8 +254,8 @@ a verdict.
 Set `AFK_REVIEW_TIMEOUT_MS` to change the shared limit, or override one provider
 with `CODEX_REVIEW_TIMEOUT_MS`, `CLAUDE_REVIEW_TIMEOUT_MS`,
 `KIMI_REVIEW_TIMEOUT_MS`, `GLM_REVIEW_TIMEOUT_MS`,
-`DEEPSEEK_REVIEW_TIMEOUT_MS`, `MIMO_REVIEW_TIMEOUT_MS`, or
-`GEMINI_REVIEW_TIMEOUT_MS`. Values must be
+`DEEPSEEK_REVIEW_TIMEOUT_MS`, `MIMO_REVIEW_TIMEOUT_MS`,
+`GEMINI_REVIEW_TIMEOUT_MS`, or `OPENCODE_REVIEW_TIMEOUT_MS`. Values must be
 positive integer milliseconds; an unusable value retains a bounded limit and
 emits a warning.
 
@@ -283,7 +302,7 @@ The complete review target stays intact; the repair range is additional context.
 Missing, stale, inaccessible, recognized sensitive, or oversized evidence is an
 error before the provider call, rather than silently shortened history.
 
-Claude, Kimi, GLM, DeepSeek, MiMo, Gemini, and Codex **design** review accept this channel.
+Claude, Kimi, GLM, DeepSeek, MiMo, Gemini, opencode, and Codex **design** review accept this channel.
 Native Codex **diff** review does not: the driver retains history and applies
 triage without claiming that custom context reached that reviewer. Packets are
 claims for a reviewer to verify, not proof that the stated checks ran.
@@ -379,7 +398,7 @@ the agent being governed is also the orchestrator.
   merge" — a driver may skip a helper or ignore its exit code. These are
   doctrine the driver follows.
 
-Claude, Kimi, Gemini and the snapshot-backed GLM/DeepSeek/MiMo helpers validate an
+Claude, Kimi, Gemini, opencode and the snapshot-backed GLM/DeepSeek/MiMo helpers validate an
 explicit final nonempty verdict line when invoked. Diff verdicts are `APPROVE`,
 `APPROVE WITH COMMENTS` or `REQUEST CHANGES`; design verdicts are `SOUND`,
 `SOUND WITH CONCERNS` or `RETHINK`. Supported forms are `TOKEN`, `**TOKEN**`,
@@ -483,8 +502,8 @@ and no `gates` keep their prior behavior until the operator opts in. A config
 bootstrapped before 0.4.0 carries a template-written `gates: codex > kimi`;
 delete the line (or set `gates: codex`) to adopt the single-gate default.
 
-Explicit `gates:` and `priority:` profiles may also name `deepseek`, `mimo`, or
-`gemini`.
+Explicit `gates:` and `priority:` profiles may also name `deepseek`, `mimo`,
+`gemini`, or `opencode`.
 They remain opt-in and do not alter the built-in sequence or fallback pool.
 
 An optional `design-gate:` key runs one external role over the *design doc*
@@ -504,6 +523,18 @@ run `~/.gemini/bin/agy install` to add it to `PATH`, or set `GEMINI_GATE_BIN`.
 `gemini-*` ID, with or without its effort suffix, because `agy` also serves
 other model families and Orchestrator IDs that do not name the model that
 answers. `GEMINI_REVIEW_EFFORT` (default `high`) selects the tier.
+
+The opencode gate needs no key either: it runs the operator's own `opencode`
+CLI (`npm i -g opencode-ai`, then `opencode auth login` once per provider). Its
+model is site configuration, spelled as `opencode models` lists it:
+
+```bash
+export OPENCODE_REVIEW_LADDER="<provider>/<model>,<provider>/<model>" # opencode; ordered candidates, most preferred first
+```
+
+Set `OPENCODE_GATE_BIN` when the binary is not on `PATH`. An `--uncommitted`
+or `--design` target has no commits to attribute, so the gate requires
+`OPENCODE_REVIEW_MODEL` there.
 
 GLM defaults to the OpenAI Chat Completion protocol at the Coding Plan endpoint
 `https://api.z.ai/api/coding/paas/v4`. Set `GLM_REVIEW_PROTOCOL=anthropic` to
@@ -655,6 +686,7 @@ itself.
 /afk-deepseek-review
 /afk-mimo-review
 /afk-gemini-review
+/afk-opencode-review
 ```
 
 ## Instruction routing

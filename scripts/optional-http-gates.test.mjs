@@ -26,7 +26,7 @@ test('optional families are documented without changing built-in defaults', () =
   assert.match(afk, /valid role families[^\n]*deepseek[^\n]*mimo[^\n]*gemini/i);
   assert.match(template, /^gates:\s+codex\s*$/m);
   assert.match(template, /^priority:\s+codex > claude > kimi > glm\b/m);
-  assert.doesNotMatch(template, /^priority:.*(?:deepseek|mimo|gemini)/m);
+  assert.doesNotMatch(template, /^priority:.*(?:deepseek|mimo|gemini|opencode)/m);
   for (const name of ['ZAI_API_KEY', 'DEEPSEEK_REVIEW_API_KEY', 'MIMO_REVIEW_API_KEY']) {
     assert.match(readme, new RegExp(`export ${name}=`), `${name} needs copyable setup guidance`);
   }
@@ -42,6 +42,23 @@ test('the optional Gemini gate is the agy CLI, not an API-key gate', () => {
     assert.match(text, /GEMINI_GATE_BIN/);
     assert.doesNotMatch(text, /GEMINI_REVIEW_API_KEY|GEMINI_API_KEY|GEMINI_REVIEW_BASE_URL|GEMINI_REVIEW_REASONING_EFFORT/);
   }
+  assert.match(skill, /--print-args/);
+  assert.match(skill, /--print-prompt/);
+  assert.match(skill, /not\s+(?:enforced\s+)?by\s+construction/i);
+});
+
+test('the optional opencode gate is a CLI gate whose model is site configuration, not a key', () => {
+  const skill = readFileSync(new URL('skills/afk-opencode-review/SKILL.md', root), 'utf8');
+  const readme = readFileSync(new URL('README.md', root), 'utf8');
+  assert.equal(existsSync(new URL('skills/afk-opencode-review/opencode-gate.mjs', root)), true);
+  for (const text of [skill, readme]) {
+    // The ladder has no default, so a reader of either surface must meet it.
+    assert.match(text, /OPENCODE_REVIEW_LADDER/);
+    assert.match(text, /OPENCODE_REVIEW_MODEL/);
+    assert.match(text, /OPENCODE_GATE_BIN/);
+    assert.doesNotMatch(text, /OPENCODE_(?:REVIEW_)?API_KEY|OPENCODE_REVIEW_BASE_URL/);
+  }
+  assert.match(skill, /Assisted-by/);
   assert.match(skill, /--print-args/);
   assert.match(skill, /--print-prompt/);
   assert.match(skill, /not\s+(?:enforced\s+)?by\s+construction/i);

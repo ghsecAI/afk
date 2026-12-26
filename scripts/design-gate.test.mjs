@@ -27,6 +27,7 @@ const gates = {
   deepseek: read('../skills/afk-deepseek-review/SKILL.md'),
   mimo: read('../skills/afk-mimo-review/SKILL.md'),
   gemini: read('../skills/afk-gemini-review/SKILL.md'),
+  opencode: read('../skills/afk-opencode-review/SKILL.md'),
 };
 
 test('afk SKILL.md defines the design-stage gate step and its placement', () => {

@@ -26,6 +26,7 @@ const gates = {
   deepseek: read('../skills/afk-deepseek-review/SKILL.md'),
   mimo: read('../skills/afk-mimo-review/SKILL.md'),
   gemini: read('../skills/afk-gemini-review/SKILL.md'),
+  opencode: read('../skills/afk-opencode-review/SKILL.md'),
 };
 
 test('new configs choose a single Codex gate; ordered doubles are explicit opt-in', () => {
@@ -125,6 +126,7 @@ test('gate skills name stable default roles instead of interchangeability', () =
   assert.match(gates.deepseek, /optional/i);
   assert.match(gates.mimo, /optional/i);
   assert.match(gates.gemini, /optional/i);
+  assert.match(gates.opencode, /optional/i);
   for (const text of Object.values(gates)) assert.doesNotMatch(text, /interchangeable/i);
 });
 

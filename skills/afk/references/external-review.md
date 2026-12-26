@@ -28,7 +28,7 @@ Resolve the effective profile as one total function:
    whitespace-delimited token of the form `-<family>` or `--<family>` —
    one or two leading dashes, the family name matched case-insensitively (the
    config grammar's case rule), surrounding punctuation stripped — where `<family>`
-   is `codex`, `claude`, `kimi`, `glm`, `deepseek`, `mimo`, or `gemini`. Flags are taken
+    is `codex`, `claude`, `kimi`, `glm`, `deepseek`, `mimo`, `gemini`, or `opencode`. Flags are taken
    in writing order (first = outer, last = final when two or more; length =
    required count; `-codex -kimi` ⇒ Codex outer → Kimi final). A
    repeated family collapses into its first occurrence — a handoff typo must
@@ -41,7 +41,7 @@ Resolve the effective profile as one total function:
    `.afk/config.md` and override a config `gates` value for this run only.
 2. Otherwise a present `gates` key selects ordered roles. It uses `>` separators, ignores
    surrounding whitespace/case and a trailing comment, and must contain no empty
-   segment. Valid role families are `codex`, `claude`, `kimi`, `glm`, `deepseek`, `mimo`, and `gemini`;
+   segment. Valid role families are `codex`, `claude`, `kimi`, `glm`, `deepseek`, `mimo`, `gemini`, and `opencode`;
    an unknown preference is recorded and uses fallback. A later duplicate
    preference is ineligible and also uses fallback. Legacy `min-pass` and `mode`
    beside a valid `gates` key are ignored for PR roles without rewriting the file.
@@ -80,6 +80,11 @@ tokens are prose, never silently interpreted as qualifiers. Forward the returned
 `argv` as the gate's explicit `--model`/`--effort` options. Unknown explicit
 options fail; unknown free-text words end the qualifier run. Alias expansion
 belongs to the helper, so a driver never guesses which version a nickname means.
+The `opencode` role flag carries no qualifiers: its model is site configuration
+(`OPENCODE_REVIEW_LADDER`, or `OPENCODE_REVIEW_MODEL`), and the gate picks it
+outside the change's author families on its own. Resolve that pick with
+`--print-args` before the paid call, and when opencode shares a sequence with
+another role, confirm the two do not resolve to the same family.
 
 Qualifiers bind to the preferred family. On fallback, discard them visibly and
 resolve the substitute's own defaults/environment. A repeated family retains
@@ -114,7 +119,9 @@ login status`; Claude requires either its `claude` binary or `agy` (resolved via
 `agy` when only `agy` is installed, or the persisted machine default when both
 are installed — never reading credential files); Kimi/Gemini require their
 binaries (Gemini's `agy` through `PATH` or `GEMINI_GATE_BIN`; Claude rejects an
-alias in `CLAUDE_REVIEW_MODEL`); GLM requires `ZAI_API_KEY`/`GLM_API_KEY`,
+alias in `CLAUDE_REVIEW_MODEL`); opencode requires its binary and a model to run
+(`OPENCODE_REVIEW_LADDER`, or `OPENCODE_REVIEW_MODEL`; never its credential or
+store files); GLM requires `ZAI_API_KEY`/`GLM_API_KEY`,
 DeepSeek requires `DEEPSEEK_REVIEW_API_KEY`/`DEV_DEEPSEEK_API_KEY`, and MiMo
 requires `MIMO_REVIEW_API_KEY`/`DEV_MIMO_API_KEY`, from the environment or
 ignored `.env` locations. Remote auth, credit, network, and model identity may
@@ -146,7 +153,11 @@ still fail on first invocation.
   the declaration/host evidence it receives, not the complete authorship set.
   The driver owns that set and the corresponding role exclusion as doctrine.
   A helper cannot constrain a round it was never asked to run — the rule that
-  the gate runs at all is doctrine (workflow doctrine).
+  the gate runs at all is doctrine (workflow doctrine). The opencode gate is
+  the one helper that reads a share of that set itself: the commits'
+  `Assisted-by` trailers and the lines each family changed. A target with no
+  commits to read gives it no such evidence, so there it requires
+  `OPENCODE_REVIEW_MODEL`.
 - **Stickiness:** a provider is locked to its stable role for the PR and changes
   only for independence or availability. A substitution is recorded, resets the
   incoming provider's comparison baseline, and keeps the PR-wide finding archive
@@ -167,7 +178,7 @@ assignments are Codex outer + Kimi final for a Claude/GLM implementer;
 Claude outer + Kimi final for a Codex implementer; and Codex outer + Claude final
 for a Kimi implementer. If the required roles cannot be filled by distinct
 eligible families, the PR is not clean/ready—one pass is never presented as two.
-No optional family (DeepSeek/MiMo/Gemini) changes the built-in role sequence or
+No optional family (DeepSeek/MiMo/Gemini/opencode) changes the built-in role sequence or
 fallback pool.
 
 ## Authorship declaration

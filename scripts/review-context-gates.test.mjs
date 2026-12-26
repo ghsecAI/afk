@@ -57,6 +57,9 @@ if (${JSON.stringify(family)} === 'kimi') {
   if (match) prompt = fs.readFileSync(match[1], 'utf8');
 } else if (${JSON.stringify(family)} === 'gemini') {
   prompt = JSON.parse(fs.readFileSync(0, 'utf8')).message.content;
+} else if (${JSON.stringify(family)} === 'opencode') {
+  // The brief is the message, or on stdin behind the fixed instruction.
+  prompt = /standard input/.test(args.at(-1)) ? fs.readFileSync(0, 'utf8') : args.at(-1);
 } else prompt = fs.readFileSync(0, 'utf8');
 fs.writeFileSync(${JSON.stringify(capture)}, JSON.stringify({ args, prompt }));
 if (${JSON.stringify(family)} === 'claude') console.log(JSON.stringify({ is_error: false, result: 'F96-001 verified.\\nAPPROVE', modelUsage: { 'claude-opus-5-5': {} } }));
@@ -65,6 +68,7 @@ else if (${JSON.stringify(family)} === 'gemini') {
   console.log(JSON.stringify({ event: 'init', init: { model: args[args.indexOf('--model') + 1] } }));
   console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'F96-001 verified.\\nAPPROVE' } }));
 }
+else if (${JSON.stringify(family)} === 'opencode') console.log(JSON.stringify({ type: 'text', part: { type: 'text', text: 'F96-001 verified.\\nAPPROVE' } }));
 else console.log('F96-001 verified.\\nAPPROVE');
 `);
   const bin = join(cwd, '.afk', `${family}-stub.${process.platform === 'win32' ? 'cmd' : 'sh'}`);
@@ -75,12 +79,12 @@ else console.log('F96-001 verified.\\nAPPROVE');
   return { bin, capture };
 }
 
-for (const family of ['claude', 'kimi', 'codex', 'gemini']) {
+for (const family of ['claude', 'kimi', 'codex', 'gemini', 'opencode']) {
   test(`${family} sends actual context with unchanged target and exact proof`, () => {
     const selector = family === 'codex' ? ['--design', '.afk/design.md'] : ['--base', priorRevision];
     const { args, context } = prepare(selector);
     const { bin, capture } = stub(family);
-    const env = { [`${family.toUpperCase()}_GATE_BIN`]: bin };
+    const env = { [`${family.toUpperCase()}_GATE_BIN`]: bin, OPENCODE_REVIEW_LADDER: 'alpha/glm-5.3' };
     const result = run(family, [...args, '--implementer', family === 'codex' ? 'claude' : 'codex'], env);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const sent = JSON.parse(readFileSync(capture, 'utf8'));
@@ -108,7 +112,7 @@ for (const mode of ['shim', 'large-native']) {
   });
 }
 
-for (const family of ['claude', 'kimi', 'codex', 'glm', 'deepseek', 'mimo', 'gemini']) {
+for (const family of ['claude', 'kimi', 'codex', 'glm', 'deepseek', 'mimo', 'gemini', 'opencode']) {
   test(`${family} refuses required missing context and duplicate context options before skip`, () => {
     for (const args of [['--review-phase', 're-review'], ['--review-context=x', '--review-context=y']]) {
       const result = run(family, ['--commit', revision, ...args], { [`${family.toUpperCase()}_REVIEW_GATE`]: 'off' });

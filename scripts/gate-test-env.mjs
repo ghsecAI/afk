@@ -56,6 +56,8 @@ const GATE_PREFIXES = [
   'KIMI_GATE_',
   'KIMI_REVIEW_',
   'MIMO_REVIEW_',
+  'OPENCODE_GATE_',
+  'OPENCODE_REVIEW_',
 ];
 const GATE_EXACT_KEYS = new Set([
   'AFK_GATE_NO_MACHINE_PREFS',
@@ -67,6 +69,9 @@ const GATE_EXACT_KEYS = new Set([
   'GEMINI_API_KEY',
   'GLM_API_KEY',
   'MIMO_REVIEW_API_KEY',
+  // The opencode gate merges its reviewer agent into whatever this holds, so
+  // a developer's own opencode config would leak into every test run.
+  'OPENCODE_CONFIG_CONTENT',
   'ZAI_API_KEY',
 ]);
 
